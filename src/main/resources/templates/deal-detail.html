@@ -42,6 +42,18 @@
         </form>
     </header>
 
+    <!-- Flash Messages -->
+    <div th:if="${toast}"
+         class="rounded-xl bg-emerald-950/70 border border-emerald-700/60 px-4 py-3 text-sm text-emerald-200"
+         th:text="${toast}">
+        Reply sent via WhatsApp!
+    </div>
+    <div th:if="${warning}"
+         class="rounded-xl bg-amber-950/70 border border-amber-700/60 px-4 py-3 text-sm text-amber-200"
+         th:text="${warning}">
+        Reply saved locally (Meta sandbox skipped)
+    </div>
+
     <!-- Two-Column Layout -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 

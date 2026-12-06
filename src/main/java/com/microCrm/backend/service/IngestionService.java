@@ -6,6 +6,8 @@ import com.microCrm.backend.repository.InboundEventRepository;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -44,11 +46,24 @@ public class IngestionService {
         event.setStatus(EventStatus.QUEUED);
 
         InboundEvent saved = inboundEventRepository.save(event);
+        String eventId = saved.getId().toString();
 
-        stringRedisTemplate.opsForStream().add(
-                STREAM_KEY,
-                Map.of("eventId", saved.getId().toString())
-        );
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    stringRedisTemplate.opsForStream().add(
+                            STREAM_KEY,
+                            Map.of("eventId", eventId)
+                    );
+                }
+            });
+        } else {
+            stringRedisTemplate.opsForStream().add(
+                    STREAM_KEY,
+                    Map.of("eventId", eventId)
+            );
+        }
     }
 
     private String extractIdempotencyKey(String rawPayload) {

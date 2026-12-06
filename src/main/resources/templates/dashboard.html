@@ -190,7 +190,9 @@
             <div th:if="${#lists.isEmpty(newInquiries)}" class="text-xs text-slate-500 py-6 text-center">
                 No new inquiries yet.
             </div>
-            <div th:each="deal : ${newInquiries}" th:replace="~{:: deal-card(${deal})}"></div>
+            <div th:each="deal : ${newInquiries}">
+                <div th:replace="~{dashboard :: deal-card(${deal})}"></div>
+            </div>
         </div>
 
         <!-- Column 2: QUOTED -->
@@ -206,7 +208,9 @@
             <div th:if="${#lists.isEmpty(quotedDeals)}" class="text-xs text-slate-500 py-6 text-center">
                 No quoted deals yet.
             </div>
-            <div th:each="deal : ${quotedDeals}" th:replace="~{:: deal-card(${deal})}"></div>
+            <div th:each="deal : ${quotedDeals}">
+                <div th:replace="~{dashboard :: deal-card(${deal})}"></div>
+            </div>
         </div>
 
         <!-- Column 3: WON_PAID -->
@@ -222,55 +226,56 @@
             <div th:if="${#lists.isEmpty(wonDeals)}" class="text-xs text-slate-500 py-6 text-center">
                 No won deals yet.
             </div>
-            <div th:each="deal : ${wonDeals}" th:replace="~{:: deal-card(${deal})}"></div>
+            <div th:each="deal : ${wonDeals}">
+                <div th:replace="~{dashboard :: deal-card(${deal})}"></div>
+            </div>
         </div>
     </section>
 
     <!-- Reusable Deal Card Fragment -->
-<template>
-    <div th:fragment="deal-card(deal)"
-         th:if="${deal != null}"
-         class="bg-slate-950 border border-slate-800 hover:border-slate-600 rounded-xl p-3.5 space-y-2.5 transition">
-        <div class="flex items-start justify-between gap-2">
-            <a th:href="@{/deals/{id}(id=${deal.id})}"
-               class="font-semibold text-sm text-white hover:text-emerald-400 transition leading-snug"
-               th:text="${deal.title}">Deal Title</a>
-            <span th:if="${deal.amount != null && deal.amount > 0}"
-                  class="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800/70 whitespace-nowrap"
-                  th:text="'₹' + ${#numbers.formatDecimal(deal.amount, 1, 'COMMA', 0, 'POINT')}">₹0</span>
+    <th:block th:if="false">
+        <div th:fragment="deal-card(deal)"
+             class="bg-slate-950 border border-slate-800 hover:border-slate-600 rounded-xl p-3.5 space-y-2.5 transition">
+            <div class="flex items-start justify-between gap-2">
+                <a th:href="@{/deals/{id}(id=${deal?.id})}"
+                   class="font-semibold text-sm text-white hover:text-emerald-400 transition leading-snug"
+                   th:text="${deal?.title}">Deal Title</a>
+                <span th:if="${deal?.amount != null and deal.amount.signum() > 0}"
+                      class="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800/70 whitespace-nowrap"
+                      th:text="'₹' + ${#numbers.formatDecimal(deal.amount, 1, 'COMMA', 0, 'POINT')}">₹0</span>
+            </div>
+
+            <div class="text-xs text-slate-400 flex items-center justify-between">
+                <span th:text="${deal?.customer?.displayName != null ? deal.customer.displayName : deal?.customer?.phoneNumber}">Customer</span>
+                <span class="font-mono text-slate-500" th:text="${deal?.customer?.phoneNumber}">Phone</span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+                <span th:if="${deal?.deliveryDeadline != null and !deal.deliveryDeadline.isBlank()}"
+                      class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700"
+                      th:text="'Due: ' + ${deal.deliveryDeadline}">Due</span>
+
+                <span th:if="${deal != null and !deal.replied and deal.windowExpiresAt != null and now != null and fourHoursFromNow != null and deal.windowExpiresAt.isAfter(now) and !deal.windowExpiresAt.isAfter(fourHoursFromNow)}"
+                      class="text-[11px] px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-700/70">
+                    24h Window Expiring
+                </span>
+
+                <span th:if="${deal?.replied}"
+                      class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-emerald-400 border border-slate-700">
+                    Replied
+                </span>
+            </div>
+
+            <div class="pt-1 flex items-center justify-between border-t border-slate-900">
+                <span class="text-[11px] text-slate-500"
+                      th:text="${deal?.updatedAt != null ? #temporals.format(deal.updatedAt, 'dd MMM HH:mm') : ''}">Time</span>
+                <a th:href="@{/deals/{id}(id=${deal?.id})}"
+                   class="text-xs font-medium text-emerald-400 hover:text-emerald-300">
+                    Open Thread &rarr;
+                </a>
+            </div>
         </div>
-
-        <div class="text-xs text-slate-400 flex items-center justify-between">
-            <span th:text="${deal.customer?.displayName != null ? deal.customer.displayName : deal.customer?.phoneNumber}">Customer</span>
-            <span class="font-mono text-slate-500" th:text="${deal.customer?.phoneNumber}">Phone</span>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-1.5">
-            <span th:if="${deal.deliveryDeadline != null && !deal.deliveryDeadline.isBlank()}"
-                  class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700"
-                  th:text="'Due: ' + ${deal.deliveryDeadline}">Due</span>
-
-            <span th:if="${!deal.replied && deal.windowExpiresAt != null && now != null && fourHoursFromNow != null && deal.windowExpiresAt.isAfter(now) && !deal.windowExpiresAt.isAfter(fourHoursFromNow)}"
-                  class="text-[11px] px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-700/70">
-                24h Window Expiring
-            </span>
-
-            <span th:if="${deal.replied}"
-                  class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-emerald-400 border border-slate-700">
-                Replied
-            </span>
-        </div>
-
-        <div class="pt-1 flex items-center justify-between border-t border-slate-900">
-            <span class="text-[11px] text-slate-500"
-                  th:text="${deal.updatedAt != null ? #temporals.format(deal.updatedAt, 'dd MMM HH:mm') : ''}">Time</span>
-            <a th:href="@{/deals/{id}(id=${deal.id})}"
-               class="text-xs font-medium text-emerald-400 hover:text-emerald-300">
-                Open Thread &rarr;
-            </a>
-        </div>
-    </div>
-</template>
+    </th:block>
 
 </div>
 </body>

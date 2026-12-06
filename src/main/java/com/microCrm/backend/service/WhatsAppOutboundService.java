@@ -8,6 +8,8 @@ import com.microCrm.backend.domain.enums.MessageDirection;
 import com.microCrm.backend.repository.AuditLogRepository;
 import com.microCrm.backend.repository.DealRepository;
 import com.microCrm.backend.repository.MessageRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -22,6 +24,8 @@ import java.util.UUID;
 
 @Service
 public class WhatsAppOutboundService {
+
+    private static final Logger log = LoggerFactory.getLogger(WhatsAppOutboundService.class);
 
     private final RestClient restClient;
     private final DealRepository dealRepository;
@@ -50,26 +54,42 @@ public class WhatsAppOutboundService {
     }
 
     @Transactional
-    public void sendReply(UUID dealId, String replyText) {
+    public boolean sendReply(UUID dealId, String replyText) {
+        if (replyText == null || replyText.isBlank()) {
+            throw new IllegalArgumentException("Reply text cannot be blank");
+        }
+
         Deal deal = dealRepository.findById(dealId)
                 .orElseThrow(() -> new IllegalArgumentException("Deal not found: " + dealId));
         Customer customer = deal.getCustomer();
+        String recipientPhone = customer.getPhoneNumber();
 
-        Map<String, Object> payload = Map.of(
-                "messaging_product", "whatsapp",
-                "to", customer.getPhoneNumber(),
-                "type", "text",
-                "text", Map.of("body", replyText)
-        );
+        String wamid = "local-" + UUID.randomUUID();
+        boolean sentToMeta = false;
 
-        String responseBody = restClient.post()
-                .uri("/messages")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(payload)
-                .retrieve()
-                .body(String.class);
+        try {
+            Map<String, Object> payload = Map.of(
+                    "messaging_product", "whatsapp",
+                    "to", recipientPhone,
+                    "type", "text",
+                    "text", Map.of("body", replyText)
+            );
 
-        String wamid = extractWamid(responseBody);
+            String responseBody = restClient.post()
+                    .uri("/messages")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(payload)
+                    .retrieve()
+                    .body(String.class);
+
+            String extractedWamid = extractWamid(responseBody);
+            if (extractedWamid != null) {
+                wamid = extractedWamid;
+            }
+            sentToMeta = true;
+        } catch (Exception ex) {
+            log.warn("Meta Graph API delivery skipped/failed for {}: {}", recipientPhone, ex.getMessage());
+        }
 
         Message outbound = new Message();
         outbound.setDeal(deal);
@@ -85,11 +105,14 @@ public class WhatsAppOutboundService {
 
         AuditLog auditLog = new AuditLog();
         auditLog.setDeal(deal);
-        auditLog.setActor("TEAM_USER");
+        auditLog.setActor("USER");
         auditLog.setAction("REPLY_SENT");
-        auditLog.setNewValue(replyText);
-        auditLog.setReasoning("Approved and sent via dashboard");
+        auditLog.setNewValue(sentToMeta ? "Delivered via WhatsApp API" : "Recorded locally (Sandbox/Simulated)");
+        auditLog.setReasoning("Human approved and sent reply from deal thread");
+        auditLog.setConfidence(1.0);
         auditLogRepository.save(auditLog);
+
+        return sentToMeta;
     }
 
     private String extractWamid(String responseBody) {

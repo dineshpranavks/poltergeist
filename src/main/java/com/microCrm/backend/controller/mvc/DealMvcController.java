@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -61,8 +62,21 @@ public class DealMvcController {
     }
 
     @PostMapping("/{id}/reply")
-    public String sendReply(@PathVariable UUID id, @RequestParam String replyText) {
-        whatsAppOutboundService.sendReply(id, replyText);
+    public String sendReply(
+            @PathVariable UUID id,
+            @RequestParam String replyText,
+            RedirectAttributes redirectAttributes
+    ) {
+        try {
+            boolean sentToMeta = whatsAppOutboundService.sendReply(id, replyText);
+            if (sentToMeta) {
+                redirectAttributes.addFlashAttribute("toast", "Reply sent via WhatsApp!");
+            } else {
+                redirectAttributes.addFlashAttribute("warning", "Reply saved locally (Meta sandbox skipped)");
+            }
+        } catch (Exception ex) {
+            redirectAttributes.addFlashAttribute("warning", "Could not send reply: " + ex.getMessage());
+        }
         return "redirect:/deals/" + id;
     }
 

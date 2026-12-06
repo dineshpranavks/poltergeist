@@ -74,6 +74,21 @@ public class AiExtractionService {
 
     public String generateVectorString(String text) {
         float[] vector = embeddingModel.embed(text);
+        if (vector.length > 768) {
+            float[] truncated = new float[768];
+            double normSq = 0.0;
+            for (int i = 0; i < 768; i++) {
+                truncated[i] = vector[i];
+                normSq += (double) truncated[i] * truncated[i];
+            }
+            double norm = Math.sqrt(normSq);
+            if (norm > 0.0) {
+                for (int i = 0; i < 768; i++) {
+                    truncated[i] = (float) (truncated[i] / norm);
+                }
+            }
+            vector = truncated;
+        }
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < vector.length; i++) {
             if (i > 0) {

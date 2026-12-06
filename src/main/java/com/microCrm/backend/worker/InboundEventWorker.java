@@ -63,6 +63,7 @@ public class InboundEventWorker implements StreamListener<String, MapRecord<Stri
             event.setStatus(EventStatus.COMPLETED);
             inboundEventRepository.save(event);
             acknowledge(record);
+            log.info("Processed inbound event {} -> COMPLETED", eventId);
         } catch (Exception ex) {
             log.error("Failed processing inbound event {}: {}", eventIdStr, ex.getMessage(), ex);
             if (event != null) {
