@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Poltergeist — Autonomous WhatsApp Deal Engine</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Header & KPI Bar -->
+    <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-800 pb-5">
+        <div>
+            <div class="flex items-center gap-2.5">
+                <span class="inline-flex h-3 w-3 rounded-full bg-emerald-400 animate-pulse"></span>
+                <h1 class="text-2xl font-bold tracking-tight text-white">Poltergeist</h1>
+                <span class="text-xs font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-slate-800 text-emerald-400 border border-slate-700">
+                    Autonomous WhatsApp Deal Engine
+                </span>
+            </div>
+            <p class="text-sm text-slate-400 mt-1">
+                Redis Streams &rarr; Gemini 2.5 Flash &rarr; PostgreSQL + pgvector
+            </p>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+            <div class="bg-slate-900 border border-slate-800 rounded-xl px-4 py-3">
+                <div class="text-xs uppercase tracking-wider text-slate-400">Total Pipeline</div>
+                <div class="text-xl font-bold text-emerald-400 mt-0.5"
+                     th:text="'₹' + ${#numbers.formatDecimal(totalPipeline, 1, 'COMMA', 0, 'POINT')}">₹0</div>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 rounded-xl px-4 py-3">
+                <div class="text-xs uppercase tracking-wider text-slate-400">Active Inquiries</div>
+                <div class="text-xl font-bold text-sky-400 mt-0.5" th:text="${activeInquiries}">0</div>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 rounded-xl px-4 py-3">
+                <div class="text-xs uppercase tracking-wider text-slate-400">Expiring 24h Windows</div>
+                <div class="text-xl font-bold mt-0.5"
+                     th:classappend="${expiringCount > 0} ? 'text-amber-400' : 'text-slate-300'"
+                     th:text="${expiringCount}">0</div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Flash Message -->
+    <div th:if="${simulatorMessage}"
+         class="rounded-xl bg-emerald-950/70 border border-emerald-700/60 px-4 py-3 text-sm text-emerald-200 flex items-center justify-between">
+        <span th:text="${simulatorMessage}">Simulated WhatsApp message queued into Redis Stream!</span>
+        <span class="text-xs text-emerald-400 font-mono">HTMX polling every 5s</span>
+    </div>
+
+    <!-- Natural-Language Semantic Search -->
+    <section class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+            <label for="semantic-search" class="text-xs font-mono uppercase tracking-wider text-slate-400 whitespace-nowrap">
+                pgvector Semantic Search
+            </label>
+            <input id="semantic-search"
+                   type="search"
+                   name="q"
+                   placeholder="Search deals naturally, e.g. 'custom hoodies delivery next week' or 'unhappy with delay'..."
+                   hx-get="/search"
+                   hx-trigger="keyup changed delay:400ms, search"
+                   hx-target="#search-results"
+                   class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3.5 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500"/>
+        </div>
+
+        <div id="search-results" th:fragment="search-results">
+            <div th:if="${searchQuery != null and !searchQuery.isBlank()}" class="pt-2 border-t border-slate-800">
+                <div class="text-xs text-slate-400 mb-2"
+                     th:text="'Semantic matches for &quot;' + ${searchQuery} + '&quot; (' + ${searchResults.size()} + ')'">
+                    Results
+                </div>
+                <div th:if="${#lists.isEmpty(searchResults)}" class="text-sm text-slate-500 py-2">
+                    No matching deals found.
+                </div>
+                <div th:unless="${#lists.isEmpty(searchResults)}" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <a th:each="deal : ${searchResults}"
+                       th:href="@{/deals/{id}(id=${deal.id})}"
+                       class="block bg-slate-950 border border-slate-800 hover:border-emerald-500/60 rounded-lg p-3 transition">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-medium text-sm text-white truncate" th:text="${deal.title}">Deal Title</span>
+                            <span class="text-xs font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300"
+                                  th:text="${deal.stage}">NEW_INQUIRY</span>
+                        </div>
+                        <div class="text-xs text-slate-400 mt-1"
+                             th:text="${deal.customer.displayName} + ' · ' + ${deal.customer.phoneNumber}">Customer</div>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Collapsible Live WhatsApp Simulator -->
+    <details class="bg-slate-900/80 border border-slate-800 rounded-xl">
+        <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-200 flex items-center justify-between select-none">
+            <span>Live WhatsApp Simulator (Recruiter / Demo Trigger)</span>
+            <span class="text-xs font-mono text-emerald-400">Click to expand presets &rarr;</span>
+        </summary>
+        <div class="px-4 pb-4 pt-2 border-t border-slate-800 space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <!-- Preset 1 -->
+                <form method="post" action="/simulator/inject" class="bg-slate-950 border border-slate-800 rounded-lg p-3 flex flex-col justify-between gap-3">
+                    <input type="hidden" name="customerName" value="Aarav Mehta"/>
+                    <input type="hidden" name="phoneNumber" value="919876543210"/>
+                    <input type="hidden" name="messageText"
+                           value="Hi! We need 50 custom printed hoodies for our college fest by Friday next week. What would be the price?"/>
+                    <div>
+                        <div class="text-xs font-mono text-sky-400">PRESET 1</div>
+                        <div class="font-medium text-sm text-white mt-0.5">New Hoodie Order Inquiry</div>
+                        <p class="text-xs text-slate-400 mt-1">"50 custom printed hoodies by Friday next week..."</p>
+                    </div>
+                    <button type="submit"
+                            class="w-full py-1.5 px-3 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white transition">
+                        Send Simulated Message
+                    </button>
+                </form>
+
+                <!-- Preset 2 -->
+                <form method="post" action="/simulator/inject" class="bg-slate-950 border border-slate-800 rounded-lg p-3 flex flex-col justify-between gap-3">
+                    <input type="hidden" name="customerName" value="Priya Sharma"/>
+                    <input type="hidden" name="phoneNumber" value="919811223344"/>
+                    <input type="hidden" name="messageText"
+                           value="Awesome, we approve the ₹25,000 quote for the corporate gift hampers! Please send the payment link so we can pay today."/>
+                    <div>
+                        <div class="text-xs font-mono text-emerald-400">PRESET 2</div>
+                        <div class="font-medium text-sm text-white mt-0.5">Customer Approving ₹25k Quote</div>
+                        <p class="text-xs text-slate-400 mt-1">"We approve the ₹25,000 quote... send payment link"</p>
+                    </div>
+                    <button type="submit"
+                            class="w-full py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition">
+                        Send Simulated Message
+                    </button>
+                </form>
+
+                <!-- Preset 3 -->
+                <form method="post" action="/simulator/inject" class="bg-slate-950 border border-slate-800 rounded-lg p-3 flex flex-col justify-between gap-3">
+                    <input type="hidden" name="customerName" value="Rohan Verma"/>
+                    <input type="hidden" name="phoneNumber" value="919900112233"/>
+                    <input type="hidden" name="messageText"
+                           value="Our shipment was supposed to arrive yesterday and nobody has updated us. If it doesn't reach tomorrow we'll have to cancel."/>
+                    <div>
+                        <div class="text-xs font-mono text-amber-400">PRESET 3</div>
+                        <div class="font-medium text-sm text-white mt-0.5">Urgent Delivery Complaint</div>
+                        <p class="text-xs text-slate-400 mt-1">"Shipment was supposed to arrive yesterday..."</p>
+                    </div>
+                    <button type="submit"
+                            class="w-full py-1.5 px-3 rounded-lg bg-amber-600 hover:bg-amber-500 text-xs font-semibold text-white transition">
+                        Send Simulated Message
+                    </button>
+                </form>
+            </div>
+
+            <!-- Custom Message Form -->
+            <form method="post" action="/simulator/inject" class="grid grid-cols-1 md:grid-cols-4 gap-2 pt-2 border-t border-slate-800">
+                <input type="text" name="customerName" required placeholder="Customer Name"
+                       class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-100"/>
+                <input type="text" name="phoneNumber" required placeholder="Phone (e.g. 919876543210)"
+                       class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-100"/>
+                <input type="text" name="messageText" required placeholder="WhatsApp message text..."
+                       class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-100 md:col-span-1"/>
+                <button type="submit"
+                        class="py-1.5 px-4 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-white transition">
+                    Inject Custom Message
+                </button>
+            </form>
+        </div>
+    </details>
+
+    <!-- 3-Column Kanban Board (HTMX Live-Poll Every 5s) -->
+    <section id="kanban-board"
+             th:fragment="kanban-board"
+             hx-get="/fragments/board"
+             hx-trigger="every 5s"
+             hx-swap="outerHTML"
+             class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+
+        <!-- Column 1: NEW_INQUIRY -->
+        <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+                <div class="flex items-center gap-2">
+                    <span class="h-2.5 w-2.5 rounded-full bg-sky-400"></span>
+                    <h2 class="font-semibold text-sm uppercase tracking-wider text-slate-200">New Inquiry</h2>
+                </div>
+                <span class="text-xs font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300"
+                      th:text="${newInquiries.size()}">0</span>
+            </div>
+            <div th:if="${#lists.isEmpty(newInquiries)}" class="text-xs text-slate-500 py-6 text-center">
+                No new inquiries yet.
+            </div>
+            <div th:each="deal : ${newInquiries}" th:replace="~{:: deal-card(${deal})}"></div>
+        </div>
+
+        <!-- Column 2: QUOTED -->
+        <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+                <div class="flex items-center gap-2">
+                    <span class="h-2.5 w-2.5 rounded-full bg-amber-400"></span>
+                    <h2 class="font-semibold text-sm uppercase tracking-wider text-slate-200">Quoted</h2>
+                </div>
+                <span class="text-xs font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300"
+                      th:text="${quotedDeals.size()}">0</span>
+            </div>
+            <div th:if="${#lists.isEmpty(quotedDeals)}" class="text-xs text-slate-500 py-6 text-center">
+                No quoted deals yet.
+            </div>
+            <div th:each="deal : ${quotedDeals}" th:replace="~{:: deal-card(${deal})}"></div>
+        </div>
+
+        <!-- Column 3: WON_PAID -->
+        <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+                <div class="flex items-center gap-2">
+                    <span class="h-2.5 w-2.5 rounded-full bg-emerald-400"></span>
+                    <h2 class="font-semibold text-sm uppercase tracking-wider text-slate-200">Won / Paid</h2>
+                </div>
+                <span class="text-xs font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300"
+                      th:text="${wonDeals.size()}">0</span>
+            </div>
+            <div th:if="${#lists.isEmpty(wonDeals)}" class="text-xs text-slate-500 py-6 text-center">
+                No won deals yet.
+            </div>
+            <div th:each="deal : ${wonDeals}" th:replace="~{:: deal-card(${deal})}"></div>
+        </div>
+    </section>
+
+    <!-- Reusable Deal Card Fragment -->
+<template>
+    <div th:fragment="deal-card(deal)"
+         th:if="${deal != null}"
+         class="bg-slate-950 border border-slate-800 hover:border-slate-600 rounded-xl p-3.5 space-y-2.5 transition">
+        <div class="flex items-start justify-between gap-2">
+            <a th:href="@{/deals/{id}(id=${deal.id})}"
+               class="font-semibold text-sm text-white hover:text-emerald-400 transition leading-snug"
+               th:text="${deal.title}">Deal Title</a>
+            <span th:if="${deal.amount != null && deal.amount > 0}"
+                  class="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800/70 whitespace-nowrap"
+                  th:text="'₹' + ${#numbers.formatDecimal(deal.amount, 1, 'COMMA', 0, 'POINT')}">₹0</span>
+        </div>
+
+        <div class="text-xs text-slate-400 flex items-center justify-between">
+            <span th:text="${deal.customer?.displayName != null ? deal.customer.displayName : deal.customer?.phoneNumber}">Customer</span>
+            <span class="font-mono text-slate-500" th:text="${deal.customer?.phoneNumber}">Phone</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+            <span th:if="${deal.deliveryDeadline != null && !deal.deliveryDeadline.isBlank()}"
+                  class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700"
+                  th:text="'Due: ' + ${deal.deliveryDeadline}">Due</span>
+
+            <span th:if="${!deal.replied && deal.windowExpiresAt != null && now != null && fourHoursFromNow != null && deal.windowExpiresAt.isAfter(now) && !deal.windowExpiresAt.isAfter(fourHoursFromNow)}"
+                  class="text-[11px] px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-700/70">
+                24h Window Expiring
+            </span>
+
+            <span th:if="${deal.replied}"
+                  class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-emerald-400 border border-slate-700">
+                Replied
+            </span>
+        </div>
+
+        <div class="pt-1 flex items-center justify-between border-t border-slate-900">
+            <span class="text-[11px] text-slate-500"
+                  th:text="${deal.updatedAt != null ? #temporals.format(deal.updatedAt, 'dd MMM HH:mm') : ''}">Time</span>
+            <a th:href="@{/deals/{id}(id=${deal.id})}"
+               class="text-xs font-medium text-emerald-400 hover:text-emerald-300">
+                Open Thread &rarr;
+            </a>
+        </div>
+    </div>
+</template>
+
+</div>
+</body>
+</html>

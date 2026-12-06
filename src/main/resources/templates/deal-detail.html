@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${deal.title} + ' — Poltergeist'">Deal Thread — Poltergeist</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Top Navigation & Deal Summary -->
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-800 pb-4">
+        <div class="space-y-1">
+            <a href="/" class="text-xs font-mono text-emerald-400 hover:text-emerald-300">&larr; Back to Kanban Board</a>
+            <h1 class="text-2xl font-bold text-white" th:text="${deal.title}">Deal Title</h1>
+            <div class="flex flex-wrap items-center gap-3 text-xs text-slate-400">
+                <span th:text="${deal.customer.displayName} + ' (' + ${deal.customer.phoneNumber} + ')'">Customer</span>
+                <span class="font-mono px-2 py-0.5 rounded bg-slate-800 text-emerald-300"
+                      th:text="'₹' + ${#numbers.formatDecimal(deal.amount != null ? deal.amount : 0, 1, 'COMMA', 0, 'POINT')}">₹0</span>
+                <span th:if="${deal.deliveryDeadline != null and !deal.deliveryDeadline.isBlank()}"
+                      class="px-2 py-0.5 rounded bg-slate-800 text-sky-300"
+                      th:text="'Deadline: ' + ${deal.deliveryDeadline}">Deadline</span>
+            </div>
+        </div>
+
+        <!-- Quick Stage Override -->
+        <form method="post" th:action="@{/deals/{id}/stage(id=${deal.id})}" class="flex items-center gap-2">
+            <label for="stage-select" class="text-xs font-mono uppercase text-slate-400">Stage:</label>
+            <select id="stage-select" name="stage"
+                    class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white">
+                <option th:each="s : ${stages}"
+                        th:value="${s}"
+                        th:text="${s}"
+                        th:selected="${s == deal.stage}">STAGE</option>
+            </select>
+            <button type="submit"
+                    class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-white transition">
+                Update Stage
+            </button>
+        </form>
+    </header>
+
+    <!-- Two-Column Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left Column: WhatsApp Chat History & HITL Reply Box -->
+        <section class="lg:col-span-7 space-y-4">
+            <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-4 space-y-3">
+                <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300 border-b border-slate-800 pb-2">
+                    WhatsApp Conversation
+                </h2>
+
+                <div class="space-y-3 max-h-[460px] overflow-y-auto pr-1">
+                    <div th:if="${#lists.isEmpty(messages)}" class="text-sm text-slate-500 py-6 text-center">
+                        No messages recorded for this deal yet.
+                    </div>
+
+                    <div th:each="msg : ${messages}"
+                         class="flex"
+                         th:classappend="${msg.direction.name() == 'OUTBOUND'} ? 'justify-end' : 'justify-start'">
+                        <div class="max-w-[82%] rounded-xl px-4 py-2.5 text-sm space-y-1"
+                             th:classappend="${msg.direction.name() == 'OUTBOUND'}
+                                ? 'bg-emerald-900/70 border border-emerald-700/60 text-emerald-50'
+                                : 'bg-slate-800 border border-slate-700 text-slate-100'">
+                            <div class="text-[11px] font-mono opacity-70 flex items-center justify-between gap-4">
+                                <span th:text="${msg.direction.name() == 'OUTBOUND' ? 'YOU (OUTBOUND)' : 'CUSTOMER (INBOUND)'}">INBOUND</span>
+                                <span th:text="${msg.createdAt != null ? #temporals.format(msg.createdAt, 'dd MMM HH:mm') : ''}">Time</span>
+                            </div>
+                            <p class="whitespace-pre-wrap leading-relaxed" th:text="${msg.content}">Message content</p>
+                            <div th:if="${msg.aiSummary != null and !msg.aiSummary.isBlank()}"
+                                 class="text-[11px] text-sky-300/90 pt-1 border-t border-slate-700/50"
+                                 th:text="'AI Summary: ' + ${msg.aiSummary}">AI Summary</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Human-in-the-Loop Reply Box -->
+            <form method="post" th:action="@{/deals/{id}/reply(id=${deal.id})}"
+                  class="bg-slate-900/70 border border-slate-800 rounded-xl p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <label for="reply-text" class="text-sm font-semibold text-slate-200">
+                        Human-in-the-Loop WhatsApp Reply
+                    </label>
+                    <span th:if="${deal.suggestedReply != null and !deal.suggestedReply.isBlank()}"
+                          class="text-xs font-mono text-emerald-400">
+                        Pre-filled with Gemini draft
+                    </span>
+                </div>
+                <textarea id="reply-text"
+                          name="replyText"
+                          rows="4"
+                          required
+                          placeholder="Write or edit the reply before sending to WhatsApp..."
+                          class="w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                          th:text="${deal.suggestedReply}"></textarea>
+                <div class="flex justify-end">
+                    <button type="submit"
+                            class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold text-white transition">
+                        Approve &amp; Send to WhatsApp
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Right Column: Immutable AI Audit Trail -->
+        <aside class="lg:col-span-5 bg-slate-900/70 border border-slate-800 rounded-xl p-4 space-y-4 h-fit">
+            <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300 border-b border-slate-800 pb-2">
+                Immutable AI Audit Trail
+            </h2>
+
+            <div th:if="${#lists.isEmpty(auditLogs)}" class="text-sm text-slate-500 py-6 text-center">
+                No audit events logged yet.
+            </div>
+
+            <div class="space-y-3">
+                <div th:each="log : ${auditLogs}"
+                     class="bg-slate-950 border border-slate-800 rounded-lg p-3 space-y-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-mono font-semibold text-emerald-400" th:text="${log.action}">ACTION</span>
+                        <div class="flex items-center gap-2">
+                            <span th:if="${log.confidence != null}"
+                                  class="text-[11px] font-mono px-2 py-0.5 rounded bg-sky-950 text-sky-300 border border-sky-800/70"
+                                  th:text="${#numbers.formatDecimal(log.confidence * 100, 1, 0)} + '% conf'">90% conf</span>
+                            <span class="text-[11px] text-slate-500"
+                                  th:text="${log.actor}">AI_AGENT</span>
+                        </div>
+                    </div>
+
+                    <div th:if="${log.oldValue != null or log.newValue != null}" class="text-xs font-mono text-slate-300">
+                        <span th:if="${log.oldValue != null}" class="text-slate-500" th:text="${log.oldValue}">OLD</span>
+                        <span th:if="${log.oldValue != null and log.newValue != null}" class="text-slate-600"> &rarr; </span>
+                        <span th:if="${log.newValue != null}" class="text-white" th:text="${log.newValue}">NEW</span>
+                    </div>
+
+                    <p class="text-xs text-slate-400 leading-relaxed" th:text="${log.reasoning}">Reasoning</p>
+
+                    <div class="text-[11px] text-slate-600"
+                         th:text="${log.createdAt != null ? #temporals.format(log.createdAt, 'dd MMM yyyy HH:mm:ss') : ''}">Timestamp</div>
+                </div>
+            </div>
+        </aside>
+    </div>
+</div>
+</body>
+</html>
